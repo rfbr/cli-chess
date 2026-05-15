@@ -2,17 +2,21 @@ from __future__ import annotations
 from cli_chess.modules.board import BoardView
 from cli_chess.modules.common import get_piece_unicode_symbol
 from cli_chess.utils.config import game_config
+from cli_chess.utils.logging import log
 import chess
-from typing import List, Dict
+from typing import Callable, List, Dict, Optional
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from cli_chess.modules.board import BoardModel
 
 
 class BoardPresenter:
-    def __init__(self, model: BoardModel) -> None:
+    def __init__(self, model: BoardModel, on_move_submit: Optional[Callable[[str], None]] = None) -> None:
         self.model = model
         self.game_config_values = game_config.get_all_values()
+        self._on_move_submit = on_move_submit
+        self._pending_from: Optional[chess.Square] = None
+        self._mouse_down_sq: Optional[chess.Square] = None
         self.view = BoardView(self, self.get_board_display())
 
         self.model.e_board_model_updated.add_listener(self.update)
@@ -165,6 +169,12 @@ class BoardPresenter:
                 premove_highlight = self.model.premove_highlight
                 if bool(premove_highlight) and (square == premove_highlight.from_square or square == premove_highlight.to_square):
                     square_color = "pre-move"
+
+                if self.model.selected_square is not None:
+                    if square in self.model.get_legal_targets_from_selected():
+                        square_color = "legal-target"
+                    if square == self.model.selected_square:
+                        square_color = "selected-square"
             except IndexError:
                 pass
 
@@ -178,3 +188,90 @@ class BoardPresenter:
            resignation notification over to the model to be handled.
         """
         self.model.handle_resignation(color_resigning)
+
+    def handle_mouse_down(self, square: chess.Square) -> None:
+        """Drives the selection state machine on a MOUSE_DOWN over a board square.
+           Implements the click/drag-to-move gesture model: re-clicking the armed
+           square deselects, clicking a legal target submits the move, and
+           clicking a piece belonging to the side-to-move arms it.
+        """
+        self._mouse_down_sq = square
+
+        if self._pending_from == square:
+            self._clear_pending()
+            return
+
+        if self._pending_from is not None and square in self.model.get_legal_targets_from_selected():
+            self._submit_move(self._pending_from, square)
+            return
+
+        piece = self.model.board.piece_at(square)
+        if piece is not None and piece.color == self.model.board.turn:
+            self._arm(square)
+        else:
+            self._clear_pending()
+
+    def handle_mouse_up(self, square: chess.Square) -> None:
+        """Completes a drag gesture: if the release lands on a different,
+           legal target than the press, submit the move; if it lands on a
+           different invalid square, clear the pending selection.
+        """
+        down_sq = self._mouse_down_sq
+        self._mouse_down_sq = None
+
+        if down_sq is None or square == down_sq:
+            return
+
+        if self._pending_from is not None and square in self.model.get_legal_targets_from_selected():
+            self._submit_move(self._pending_from, square)
+        else:
+            self._clear_pending()
+
+    def clear_selection(self) -> None:
+        """Clears any pending mouse selection. Bound to the Escape key."""
+        self._mouse_down_sq = None
+        self._clear_pending()
+
+    def is_selection_active(self) -> bool:
+        """Returns True if a square is currently armed for mouse-driven input"""
+        return self._pending_from is not None or self.model.selected_square is not None
+
+    def _arm(self, square: chess.Square) -> None:
+        """Arms the given square as the pending move-from square"""
+        self._pending_from = square
+        self.model.set_selected_square(square)
+
+    def _clear_pending(self) -> None:
+        """Clears the pending selection on both the presenter and the model"""
+        self._pending_from = None
+        if self.model.selected_square is not None:
+            self.model.set_selected_square(None)
+
+    def _submit_move(self, from_sq: chess.Square, to_sq: chess.Square) -> None:
+        """Builds a UCI string for the move (auto-queen on pawn promotion) and
+           dispatches it through the injected callback. On a rejected move the
+           pending selection is cleared so the user gets immediate feedback —
+           the game-presenter callback path swallows ValueError into an alert,
+           so failure is detected by inspecting the model's selection state
+           (a successful make_move clears it; a failed one does not).
+        """
+        uci = chess.square_name(from_sq) + chess.square_name(to_sq)
+
+        piece = self.model.board.piece_at(from_sq)
+        if piece is not None and piece.piece_type == chess.PAWN:
+            to_rank = chess.square_rank(to_sq)
+            if to_rank == 0 or to_rank == 7:
+                uci += "q"
+
+        try:
+            if self._on_move_submit is not None:
+                self._on_move_submit(uci)
+            else:
+                self.make_move(uci)
+        except ValueError as e:
+            log.debug(f"Mouse move rejected: {e}")
+
+        if self.model.selected_square is not None:
+            self._clear_pending()
+        else:
+            self._pending_from = None
