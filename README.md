@@ -38,7 +38,7 @@ offline against the Fairy-Stockfish engine. All Lichess variants are supported.
 - Supports playing all Lichess [variants](https://lichess.org/variant)
 - Theme the chess board and pieces to the colors of your choice
 - Theme UI components to the colors of your choice
-- Supports making moves in UCI, SAN, or LAN
+- Make moves with the mouse (drag-and-drop or click-click) or type them in UCI, SAN, or LAN
 - Play blindfold chess
 - Watch Lichess TV
 
@@ -96,6 +96,14 @@ Example `custom_style.py` to override board and piece colors:
     "last-move.light-piece": "fg:white",
     "last-move.dark-piece": "fg:black",
 
+    "selected-square": "bg:#DAA520",
+    "selected-square.light-piece": "fg:white",
+    "selected-square.dark-piece": "fg:black",
+
+    "legal-target": "bg:#3CB371",
+    "legal-target.light-piece": "fg:white",
+    "legal-target.dark-piece": "fg:black",
+
     "in-check": "bg:#FFA500",
     "in-check.light-piece": "fg:white",
     "in-check.dark-piece": "fg:black"
@@ -106,10 +114,19 @@ Example `custom_style.py` to override board and piece colors:
 
 #### 1. How do I make a move?
 
-Moves are case-sensitive and must be made in SAN, LAN, or UCI. Moves cannot be made using the mouse.
-Pawn promotions must specify the promotion piece type (e.g. `e8=Q` or `e7e8q`).
-Moves that are ambiguous must specify the _from square_ when using SAN (e.g. `Ncd6`).
-To drop a piece in Crazyhouse, use the `@` symbol (e.g. `Q@g4`).
+There are two ways:
+
+- **Mouse:** drag a piece from its square to its destination, or click your piece and then click the
+  destination square. Legal target squares are highlighted while a piece is selected. Pawn promotions
+  reached via mouse auto-promote to a queen — a promotion picker is planned for a future release.
+  Press `Esc` to cancel a pending selection.
+- **Typing:** moves are case-sensitive and can be entered in SAN, LAN, or UCI in the move input field.
+  Pawn promotions must specify the promotion piece type (e.g. `e8=Q` or `e7e8q`). Moves that are
+  ambiguous must specify the _from square_ when using SAN (e.g. `Ncd6`). To drop a piece in Crazyhouse,
+  use the `@` symbol (e.g. `Q@g4`).
+
+Mouse support requires a terminal with mouse reporting enabled (most modern terminals do this by default).
+If you're using `tmux`, add `set -g mouse on` to your `~/.tmux.conf`.
 
 If you need more information on move notation, see Appendix C of [FIDE Laws of Chess](https://www.fide.com/FIDE/handbook/LawsOfChess.pdf).
 
