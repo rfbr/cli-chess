@@ -388,6 +388,40 @@ def test_cleanup(model: BoardModel, board_updated_listener: Mock):
     assert len(model.e_board_model_updated.listeners) == 0
 
 
+def test_set_selected_square(model: BoardModel, board_updated_listener: Mock):
+    assert model.selected_square is None
+
+    model.set_selected_square(chess.E2)
+    assert model.selected_square == chess.E2
+    board_updated_listener.assert_called()
+
+    board_updated_listener.reset_mock()
+    model.set_selected_square(None)
+    assert model.selected_square is None
+    board_updated_listener.assert_called()
+
+
+def test_get_legal_targets_from_selected(model: BoardModel):
+    # No selection -> empty set
+    assert model.get_legal_targets_from_selected() == set()
+
+    # Starting position: b1 knight -> {a3, c3}
+    model.set_selected_square(chess.B1)
+    assert model.get_legal_targets_from_selected() == {chess.A3, chess.C3}
+
+    # Square with an opponent piece -> empty (no legal moves from it on white's turn)
+    model.set_selected_square(chess.E7)
+    assert model.get_legal_targets_from_selected() == set()
+
+
+def test_make_move_clears_selected_square(model: BoardModel):
+    model.set_selected_square(chess.E2)
+    assert model.selected_square == chess.E2
+
+    model.make_move("e4")
+    assert model.selected_square is None
+
+
 def test_notify_board_model_updated(model: BoardModel, board_updated_listener: Mock):
     # Test registered board update listener is called
     model._notify_board_model_updated()

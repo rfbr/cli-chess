@@ -5,7 +5,7 @@ from cli_chess.utils.logging import log
 import chess
 import chess.variant
 from random import randint
-from typing import List, Optional
+from typing import List, Optional, Set
 
 
 class BoardModel:
@@ -16,6 +16,7 @@ class BoardModel:
         self.side_confirmed = side_confirmed  # flag to indicate if the users color is fully confirmed (e.g. online)
         self.highlight_move = chess.Move.null()
         self.premove_highlight = chess.Move.null()
+        self.selected_square: Optional[chess.Square] = None
         self._game_over_result: Optional[chess.Outcome] = None
         self._log_init_info()
 
@@ -85,6 +86,7 @@ class BoardModel:
             move = move.strip()
             move = self.board.push_san(move)
             self.highlight_move = move
+            self.selected_square = None
 
             if notify:
                 log.debug(f"Made move ({move})")
@@ -356,6 +358,21 @@ class BoardModel:
         """Clears the set premove highlight"""
         self.premove_highlight = chess.Move.null()
         self._notify_board_model_updated()
+
+    def set_selected_square(self, square: Optional[chess.Square]) -> None:
+        """Sets (or clears) the square currently armed for mouse-driven move input.
+           Passing in None clears the selection.
+        """
+        self.selected_square = square
+        self._notify_board_model_updated()
+
+    def get_legal_targets_from_selected(self) -> Set[chess.Square]:
+        """Returns the set of legal destination squares from the currently
+           selected square. Returns an empty set when nothing is selected.
+        """
+        if self.selected_square is None:
+            return set()
+        return {m.to_square for m in self.board.legal_moves if m.from_square == self.selected_square}
 
     def cleanup(self) -> None:
         """Handles model cleanup tasks. This should only ever
