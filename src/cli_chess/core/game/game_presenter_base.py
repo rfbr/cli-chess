@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 class GamePresenterBase(ABC):
     def __init__(self, model: GameModelBase):
         self.model = model
-        self.board_presenter = BoardPresenter(model.board_model)
+        self.board_presenter = BoardPresenter(model.board_model, on_move_submit=self._on_mouse_move_submit)
         self.move_list_presenter = MoveListPresenter(model.move_list_model)
         self.material_diff_presenter = MaterialDifferencePresenter(model.material_diff_model)
         self.player_info_presenter = PlayerInfoPresenter(model)
@@ -42,6 +42,14 @@ class GamePresenterBase(ABC):
     def flip_board(self) -> None:
         """Flip the board orientation"""
         self.model.board_model.set_board_orientation(not self.model.board_model.get_board_orientation())
+
+    def _on_mouse_move_submit(self, move: str) -> None:
+        """Callback used by BoardPresenter to submit a mouse-driven move.
+           In a non-playable game (e.g. spectated TV) there's nowhere to send
+           the move, so the default implementation is a no-op. Subclasses with
+           an input pipeline override this to route the move through it.
+        """
+        return
 
     def exit(self) -> None:
         """Exit current presenter/view"""
@@ -77,6 +85,13 @@ class PlayableGamePresenterBase(GamePresenterBase, ABC):
             self._parse_and_present_game_over()
             self.premove_presenter.clear_premove()
             self._save_pgn()
+
+    def _on_mouse_move_submit(self, move: str) -> None:
+        """Route mouse-driven moves through the same path as typed input so
+           that turn checks, engine response, and online sync all stay in one
+           place.
+        """
+        self.user_input_received(move)
 
     def user_input_received(self, inpt: str) -> None:
         """Respond to the users input. This input can either be the
