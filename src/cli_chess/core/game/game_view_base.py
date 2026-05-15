@@ -177,6 +177,10 @@ class PlayableGameViewBase(GameViewBase, ABC):
         def _(event): # noqa
             self.presenter.exit()
 
+        @bindings.add(Keys.Escape, filter=Condition(self.presenter.board_presenter.is_selection_active), eager=True)
+        def _(event):
+            self.presenter.board_presenter.clear_selection()
+
         @bindings.add(Keys.Escape, filter=Condition(self.presenter.premove_presenter.is_premove_set), eager=True)
         def _(event):
             self.presenter.premove_presenter.clear_premove()
