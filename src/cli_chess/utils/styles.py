@@ -22,6 +22,14 @@ default = {
     "pre-move.light-piece": f"fg:{light_piece_color}",
     "pre-move.dark-piece": f"fg:{dark_piece_color}",
 
+    "selected-square": "bg:goldenrod",
+    "selected-square.light-piece": f"fg:{light_piece_color}",
+    "selected-square.dark-piece": f"fg:{dark_piece_color}",
+
+    "legal-target": "bg:mediumseagreen",
+    "legal-target.light-piece": f"fg:{light_piece_color}",
+    "legal-target.dark-piece": f"fg:{dark_piece_color}",
+
     "in-check": "bg:red",
     "in-check.light-piece": f"fg:{light_piece_color}",
     "in-check.dark-piece": f"fg:{dark_piece_color}",
